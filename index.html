@@ -55,7 +55,7 @@ button{flex:1;padding:12px;border:0;border-radius:12px;background:var(--line);co
     <tbody id="rows"></tbody></table>
   </div>
   <div class="row"><button id="exp">Export CSV</button><button id="clr">Clear log</button></div>
-  <div class="mute">Experiment only, not financial advice. Keep this page open and the screen on; iOS pauses background tabs.</div>
+  <div class="mute">Experiment only, not financial advice. Price and call refresh every second; one call per minute is scored. Keep this page open and the screen on; iOS pauses background tabs.</div>
 </div>
 <script>
 const API="https://api.exchange.coinbase.com/products/BTC-USD/candles";
@@ -116,11 +116,20 @@ async function init(){
   testAcc=X.slice(s).filter((x,i)=>(predict(model,x)>=0.5?1:0)===y[s+i]).length/(X.length-s);
   $("test").textContent=(testAcc*100).toFixed(1)+"%";
   $("prog").style.width="100%";
-  render();tick();setInterval(tick,60000);
+  render();tick();setInterval(tick,1000);
 }
+let busy=false,lastMin=null;
 async function tick(){
+  if(busy)return;busy=true;
   try{
-    const cs=await candles(Math.floor(Date.now()/1000)),last=cs[cs.length-1],price=last.c,now=Date.now();
+    const [cs,tk]=await Promise.all([
+      candles(Math.floor(Date.now()/1000)),
+      fetch("https://api.exchange.coinbase.com/products/BTC-USD/ticker").then(r=>r.json())
+    ]);
+    const last=cs[cs.length-1],now=Date.now(),price=parseFloat(tk.price)||last.c;
+    // put the live price into the in-progress candle
+    last.c=price;last.h=Math.max(last.h,price);last.l=Math.min(last.l,price);
+    if(cs.length>1)last.v=cs[cs.length-2].v; // partial-minute volume is misleading
     const f=features(cs).pop();
     $("price").textContent="$"+price.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
     // score matured predictions
@@ -130,14 +139,16 @@ async function tick(){
     });
     if(f){
       const p=predict(model,f),pred=p>=0.5?"UP":"DOWN",conf=Math.max(p,1-p);
-      pending.push({made:now,due:now+H*60000,p0:price,pred,conf});
       $("call").textContent=pred;$("call").className="call "+pred;
       $("conf").textContent=(conf*100).toFixed(0)+"% confidence";
+      // display updates every second, but only one prediction per minute is scored
+      if(last.t!==lastMin){lastMin=last.t;pending.push({made:now,due:now+H*60000,p0:price,pred,conf})}
     }
     save("btcLog",log);save("btcPending",pending);
     $("status").textContent="Live · updated "+new Date().toLocaleTimeString();
     render();
   }catch(e){$("status").textContent="Error: "+e.message+" (retrying)"}
+  busy=false;
 }
 function render(){
   const n=log.length,hits=log.filter(x=>x.ok).length;
