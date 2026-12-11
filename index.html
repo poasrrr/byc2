@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>BTC 15m Bot</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="BTC Bot">
+<meta name="theme-color" content="#0f1115">
+<style>
+:root{--bg:#f4f5f7;--card:#fff;--text:#14161a;--mute:#6b7280;--up:#15a34a;--down:#dc2626;--line:#e5e7eb}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1115;--card:#1a1d23;--text:#f1f3f5;--mute:#9aa1ad;--up:#34d27b;--down:#f26b6b;--line:#2a2e36}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px -apple-system,system-ui,sans-serif;padding:max(16px,env(safe-area-inset-top)) 16px max(24px,env(safe-area-inset-bottom))}
+.wrap{max-width:480px;margin:0 auto;display:grid;gap:12px}
+.card{background:var(--card);border-radius:16px;padding:16px}
+h1{font-size:18px;margin:0 0 2px}
+.mute{color:var(--mute);font-size:13px}
+.price{font-size:34px;font-weight:700;margin:4px 0}
+.call{font-size:44px;font-weight:800;letter-spacing:1px}
+.UP{color:var(--up)}.DOWN{color:var(--down)}
+.row{display:flex;justify-content:space-between;gap:8px}
+.stat{flex:1}.stat b{display:block;font-size:22px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+td,th{padding:6px 2px;text-align:left;border-bottom:1px solid var(--line)}
+th{color:var(--mute);font-weight:500;font-size:12px}
+.wrapx{overflow-x:auto}
+button{flex:1;padding:12px;border:0;border-radius:12px;background:var(--line);color:var(--text);font-size:15px}
+.bar{height:6px;background:var(--line);border-radius:3px;overflow:hidden;margin-top:8px}
+.bar i{display:block;height:100%;background:var(--text);width:0}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="card">
+    <h1>BTC 15-min Bot</h1>
+    <div class="mute" id="status">Starting…</div>
+    <div class="bar"><i id="prog"></i></div>
+  </div>
+  <div class="card">
+    <div class="mute">BTC-USD (Coinbase)</div>
+    <div class="price" id="price">–</div>
+    <div class="mute">Prediction for next 15 minutes</div>
+    <div class="call" id="call">–</div>
+    <div class="mute" id="conf"></div>
+  </div>
+  <div class="card row">
+    <div class="stat"><span class="mute">Live record</span><b id="rec">0/0</b></div>
+    <div class="stat"><span class="mute">Live accuracy</span><b id="acc">–</b></div>
+    <div class="stat"><span class="mute">Model test</span><b id="test">–</b></div>
+  </div>
+  <div class="card"><div class="mute" id="note">Coin-flip range appears once predictions are scored.</div></div>
+  <div class="card wrapx">
+    <table><thead><tr><th>Time</th><th>Call</th><th>Conf</th><th>Entry</th><th>Exit</th><th></th></tr></thead>
+    <tbody id="rows"></tbody></table>
+  </div>
+  <div class="row"><button id="exp">Export CSV</button><button id="clr">Clear log</button></div>
+  <div class="mute">Experiment only, not financial advice. Keep this page open and the screen on; iOS pauses background tabs.</div>
+</div>
+<script>
+const API="https://api.exchange.coinbase.com/products/BTC-USD/candles";
+const H=15;
+const $=id=>document.getElementById(id);
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}};
+const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+let log=load("btcLog",[]), pending=load("btcPending",[]), model=null, testAcc=null;
+
+async function candles(endSec){
+  const start=new Date((endSec-300*60)*1000).toISOString(), end=new Date(endSec*1000).toISOString();
+  const r=await fetch(`${API}?granularity=60&start=${start}&end=${end}`);
+  if(!r.ok) throw new Error("API "+r.status);
+  const a=await r.json();
+  return a.map(x=>({t:x[0],l:x[1],h:x[2],o:x[3],c:x[4],v:x[5]})).sort((a,b)=>a.t-b.t);
+}
+function ema(arr,span){const k=2/(span+1);const o=[arr[0]];for(let i=1;i<arr.length;i++)o.push(arr[i]*k+o[i-1]*(1-k));return o}
+function mean(a){return a.reduce((s,x)=>s+x,0)/a.length}
+function sd(a){const m=mean(a);return Math.sqrt(mean(a.map(x=>(x-m)**2)))}
+function features(cs){
+  const c=cs.map(x=>x.c),v=cs.map(x=>x.v),e9=ema(c,9),e21=ema(c,21);
+  const rets=c.map((x,i)=>i?x/c[i-1]-1:0);
+  return c.map((_,i)=>{
+    if(i<60) return null;
+    let g=0,l=0;for(let j=i-13;j<=i;j++){const d=c[j]-c[j-1];d>0?g+=d:l-=d}
+    const rsi=100-100/(1+(g/14)/((l/14)+1e-9));
+    return [c[i]/c[i-1]-1,c[i]/c[i-5]-1,c[i]/c[i-15]-1,c[i]/c[i-60]-1,rsi,
+      e9[i]/e21[i]-1,sd(rets.slice(i-14,i+1)),v[i]/(mean(v.slice(i-29,i+1))+1e-9),(cs[i].h-cs[i].l)/c[i]];
+  });
+}
+const sig=z=>1/(1+Math.exp(-z));
+function train(X,y){
+  const n=X[0].length,mu=[],sg=[];
+  for(let j=0;j<n;j++){const col=X.map(r=>r[j]);mu.push(mean(col));sg.push(sd(col)||1)}
+  const Z=X.map(r=>r.map((x,j)=>(x-mu[j])/sg[j]));
+  let w=new Array(n).fill(0),b=0;
+  for(let ep=0;ep<300;ep++){
+    const gw=new Array(n).fill(0);let gb=0;
+    for(let i=0;i<Z.length;i++){const e=sig(b+Z[i].reduce((s,x,j)=>s+x*w[j],0))-y[i];gb+=e;for(let j=0;j<n;j++)gw[j]+=e*Z[i][j]}
+    for(let j=0;j<n;j++)w[j]-=0.1*(gw[j]/Z.length+0.01*w[j]);b-=0.1*gb/Z.length;
+  }
+  return {w,b,mu,sg};
+}
+const predict=(m,x)=>sig(m.b+x.reduce((s,v,j)=>s+((v-m.mu[j])/m.sg[j])*m.w[j],0));
+
+async function init(){
+  let all=[],end=Math.floor(Date.now()/1000);
+  for(let i=0;i<10;i++){
+    $("status").textContent=`Downloading history ${i+1}/10…`;$("prog").style.width=(i+1)*10+"%";
+    all=all.concat(await candles(end));end-=300*60;await new Promise(r=>setTimeout(r,200));
+  }
+  const seen=new Set();all=all.filter(x=>!seen.has(x.t)&&seen.add(x.t)).sort((a,b)=>a.t-b.t);
+  $("status").textContent="Training model…";await new Promise(r=>setTimeout(r,50));
+  const F=features(all),X=[],y=[];
+  for(let i=0;i<all.length-H;i++)if(F[i]){X.push(F[i]);y.push(all[i+H].c>all[i].c?1:0)}
+  const s=Math.floor(X.length*0.8);
+  model=train(X.slice(0,s),y.slice(0,s));
+  testAcc=X.slice(s).filter((x,i)=>(predict(model,x)>=0.5?1:0)===y[s+i]).length/(X.length-s);
+  $("test").textContent=(testAcc*100).toFixed(1)+"%";
+  $("prog").style.width="100%";
+  render();tick();setInterval(tick,60000);
+}
+async function tick(){
+  try{
+    const cs=await candles(Math.floor(Date.now()/1000)),last=cs[cs.length-1],price=last.c,now=Date.now();
+    const f=features(cs).pop();
+    $("price").textContent="$"+price.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
+    // score matured predictions
+    pending=pending.filter(p=>{
+      if(now>=p.due){log.push({made:p.made,p0:p.p0,pred:p.pred,conf:p.conf,resolved:now,p1:price,ok:(price>p.p0)===(p.pred==="UP")});return false}
+      return true;
+    });
+    if(f){
+      const p=predict(model,f),pred=p>=0.5?"UP":"DOWN",conf=Math.max(p,1-p);
+      pending.push({made:now,due:now+H*60000,p0:price,pred,conf});
+      $("call").textContent=pred;$("call").className="call "+pred;
+      $("conf").textContent=(conf*100).toFixed(0)+"% confidence";
+    }
+    save("btcLog",log);save("btcPending",pending);
+    $("status").textContent="Live · updated "+new Date().toLocaleTimeString();
+    render();
+  }catch(e){$("status").textContent="Error: "+e.message+" (retrying)"}
+}
+function render(){
+  const n=log.length,hits=log.filter(x=>x.ok).length;
+  $("rec").textContent=`${hits}/${n}`;
+  $("acc").textContent=n?(hits/n*100).toFixed(1)+"%":"–";
+  if(n){const m=196*Math.sqrt(0.25/n)/100;
+    $("note").textContent=`Needs to beat ${((0.5+m)*100).toFixed(1)}% to be meaningfully better than a coin flip (${n} scored).`+(n<200?" Still very noisy under 200.":"")}
+  $("rows").innerHTML=log.slice(-10).reverse().map(x=>`<tr><td>${new Date(x.made).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"})}</td><td class="${x.pred}">${x.pred}</td><td>${(x.conf*100).toFixed(0)}%</td><td>${x.p0.toFixed(0)}</td><td>${x.p1.toFixed(0)}</td><td>${x.ok?"✓":"✗"}</td></tr>`).join("");
+}
+$("exp").onclick=()=>{
+  const rows=["made_at,price_then,prediction,confidence,resolved_at,price_after,result",
+    ...log.map(x=>[new Date(x.made).toISOString(),x.p0.toFixed(2),x.pred,x.conf.toFixed(3),new Date(x.resolved).toISOString(),x.p1.toFixed(2),x.ok?"correct":"wrong"].join(","))];
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([rows.join("\n")],{type:"text/csv"}));
+  a.download="btc_predictions.csv";a.click();
+};
+$("clr").onclick=()=>{if(confirm("Delete all logged predictions?")){log=[];pending=[];save("btcLog",log);save("btcPending",pending);render()}};
+init().catch(e=>$("status").textContent="Error: "+e.message);
+</script>
+</body>
+</html>
