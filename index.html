@@ -61,7 +61,7 @@ button{flex:1;padding:12px;border:0;border-radius:12px;background:var(--line);co
     <tbody id="rows"></tbody></table>
   </div>
   <div class="row"><button id="exp">Export CSV</button><button id="clr">Clear log</button></div>
-  <div class="mute">Windows run on the clock (:00, :15, :30, :45). The call locks at the start of each window and is scored at the end. Keep this page open with the screen on. Experiment only, not financial advice.</div>
+  <div class="mute">Windows run on the clock (:00, :15, :30, :45). The call locks after about 2 minutes into each window (so it can read early price action) and is scored at the end. Keep this page open with the screen on. Experiment only, not financial advice.</div>
 </div>
 <script>
 const API="https://api.exchange.coinbase.com/products/BTC-USD";
@@ -152,8 +152,8 @@ async function tick(){
       log.push({start:q.start,target:q.target,pred:q.pred,conf:q.conf,final:c.c,ok:(c.c>q.target)===(q.pred==="OVER")});
       return false;
     });
-    // lock one call at the start of each window (only if we saw the start)
-    if(p!==null&&target!==null&&now-ws<30000&&!pending.some(q=>q.start===ws)&&!log.some(x=>x.start===ws)){
+    // lock one call after ~2 minutes into the window (gives time to read early price action)
+    if(p!==null&&target!==null&&now-ws>=120000&&!pending.some(q=>q.start===ws)&&!log.some(x=>x.start===ws)){
       pending.push({start:ws,end:we,target,pred:p>=0.5?"OVER":"UNDER",conf:Math.max(p,1-p)});
     }
     save("btcLog2",log);save("btcPend2",pending);
@@ -185,7 +185,12 @@ async function tick(){
       $("conf").textContent=`${(q.conf*100).toFixed(0)}% confidence · currently ${win?"winning":"losing"}`;
     }else{
       $("call").textContent="WAIT";$("call").className="call";
-      $("conf").textContent=`Joined mid-window. First scored call at ${hm(we)}.`;
+      const elapsed=Math.floor((now-ws)/1000);
+      if(elapsed<120){
+        $("conf").textContent=`Reading charts… call locks in ${Math.max(0,120-elapsed)}s`;
+      }else{
+        $("conf").textContent=`No call this window yet. Next window starts at ${hm(we)}.`;
+      }
     }
     $("status").textContent="Live · updated "+new Date().toLocaleTimeString();
     render();
