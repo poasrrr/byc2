@@ -61,15 +61,17 @@ button{flex:1;padding:12px;border:0;border-radius:12px;background:var(--line);co
     <tbody id="rows"></tbody></table>
   </div>
   <div class="row"><button id="exp">Export CSV</button><button id="clr">Clear log</button></div>
-  <div class="mute">Windows run on the clock (:00, :15, :30, :45). The call locks after about 2 minutes into each window (so it can read early price action) and is scored at the end. Keep this page open with the screen on. Experiment only, not financial advice.</div>
+  <div class="mute">Windows run on the clock (:00, :15, :30, :45). Target prefers Kalshi’s official floor_strike (60-second BRTI average before the open) when available, otherwise falls back to Coinbase. Call locks after ~2 minutes. Keep this page open. Experiment only, not financial advice.</div>
 </div>
 <script>
 const API="https://api.exchange.coinbase.com/products/BTC-USD";
+const KALSHI="https://degenhedge.com/api/btc-window";
 const H=15, W=900000;
 const $=id=>document.getElementById(id);
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}};
 const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 let log=load("btcLog2",[]), pending=load("btcPend2",[]), model=null;
+let kalshiStrike=null, kalshiStrikeTs=0;
 const fmt=x=>x.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
 const hm=t=>new Date(t).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"});
 
@@ -79,6 +81,19 @@ async function candles(endSec){
   if(!r.ok) throw new Error("API "+r.status);
   const a=await r.json();
   return a.map(x=>({t:x[0],l:x[1],h:x[2],o:x[3],c:x[4],v:x[5]})).sort((a,b)=>a.t-b.t);
+}
+async function fetchKalshiStrike(){
+  try{
+    const r=await fetch(KALSHI);
+    if(!r.ok) return null;
+    const j=await r.json();
+    if(j.available && j.strike!=null && j.strike>0){
+      kalshiStrike=j.strike;
+      kalshiStrikeTs=Date.now();
+      return j.strike;
+    }
+  }catch(e){}
+  return null;
 }
 function ema(arr,span){const k=2/(span+1);const o=[arr[0]];for(let i=1;i<arr.length;i++)o.push(arr[i]*k+o[i-1]*(1-k));return o}
 function mean(a){return a.reduce((s,x)=>s+x,0)/a.length}
@@ -132,6 +147,8 @@ let busy=false;
 async function tick(){
   if(busy)return;busy=true;
   try{
+    // refresh Kalshi strike every ~20s or if missing
+    if(!kalshiStrike || Date.now()-kalshiStrikeTs>20000) await fetchKalshiStrike();
     const [cs,tk]=await Promise.all([
       candles(Math.floor(Date.now()/1000)),
       fetch(API+"/ticker").then(r=>r.json())
@@ -139,7 +156,9 @@ async function tick(){
     const now=Date.now(),ws=Math.floor(now/W)*W,we=ws+W;
     const last=cs[cs.length-1],price=parseFloat(tk.price)||last.c;
     const wc=cs.find(x=>x.t===ws/1000),prev=cs.find(x=>x.t===ws/1000-60);
-    const target=wc?wc.o:(prev?prev.c:null);
+    // Prefer official Kalshi floor_strike (60s BRTI avg before open). Fall back to Coinbase candle open.
+    const coinTarget=wc?wc.o:(prev?prev.c:null);
+    const target=kalshiStrike || coinTarget;
     last.c=price;last.h=Math.max(last.h,price);last.l=Math.min(last.l,price);
     if(cs.length>1)last.v=cs[cs.length-2].v;
     const f=features(cs).pop(), p=f?predict(model,f):null;
@@ -168,7 +187,8 @@ async function tick(){
     if(target!==null){
       const d=price-target;
       $("target").textContent="$"+fmt(target);
-      $("gap").textContent=`${d>=0?"+":"-"}$${fmt(Math.abs(d))} ${d>=0?"over":"under"} target right now`;
+      const src=kalshiStrike?"Kalshi official":"Coinbase approx";
+      $("gap").textContent=`${d>=0?"+":"-"}$${fmt(Math.abs(d))} ${d>=0?"over":"under"} target · ${src}`;
       if(p!==null){
         const mins=Math.max((we-now)/60000,0.05);
         const rets=cs.slice(-31).map((x,i,a)=>i?x.c/a[i-1].c-1:0).slice(1);
