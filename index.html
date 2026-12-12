@@ -6,72 +6,120 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="BTC Bot">
-<meta name="theme-color" content="#0f1115">
+<meta name="theme-color" content="#07090c">
+<meta name="color-scheme" content="dark">
 <style>
-:root{--bg:#f4f5f7;--card:#fff;--text:#14161a;--mute:#6b7280;--up:#15a34a;--down:#dc2626;--line:#e5e7eb}
-@media (prefers-color-scheme:dark){:root{--bg:#0f1115;--card:#1a1d23;--text:#f1f3f5;--mute:#9aa1ad;--up:#34d27b;--down:#f26b6b;--line:#2a2e36}}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--text);font:16px -apple-system,system-ui,sans-serif;padding:max(16px,env(safe-area-inset-top)) 16px max(24px,env(safe-area-inset-bottom))}
-.wrap{max-width:480px;margin:0 auto;display:grid;gap:12px}
-.card{background:var(--card);border-radius:16px;padding:16px}
-h1{font-size:18px;margin:0 0 2px}
-.mute{color:var(--mute);font-size:13px;margin-top:2px}
-.call{font-size:44px;font-weight:800;letter-spacing:1px}
-.OVER{color:var(--up)}.UNDER{color:var(--down)}
-.row{display:flex;justify-content:space-between;gap:8px}
-.stat{flex:1}.stat b{display:block;font-size:22px}
-table{width:100%;border-collapse:collapse;font-size:14px}
-td,th{padding:6px 2px;text-align:left;border-bottom:1px solid var(--line)}
-th{color:var(--mute);font-weight:500;font-size:12px}
+:root{--bg:#07090c;--panel:#0d1117;--text:#e8eef5;--mute:#6b7683;--line:#1b232d;--up:#00ff9c;--down:#ff3b5c;--acc:#00e0ff;color-scheme:dark}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;color:var(--text);font:14px/1.4 ui-monospace,"SF Mono",Menlo,monospace;font-variant-numeric:tabular-nums;min-height:100vh;
+  background:radial-gradient(120% 60% at 50% 0%,#0f1a24 0%,transparent 60%),
+  linear-gradient(var(--line) 1px,transparent 1px) 0 0/100% 32px,var(--bg);
+  background-color:var(--bg);padding:max(18px,env(safe-area-inset-top)) 16px max(26px,env(safe-area-inset-bottom))}
+main{max-width:440px;margin:0 auto}
+header{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.brand{font-weight:700;letter-spacing:.12em;font-size:13px}
+.brand em{color:var(--acc);font-style:normal}
+.status{font-size:11px;color:var(--mute);text-align:right}
+.status::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--up);box-shadow:0 0 8px var(--up);margin-right:6px;animation:p 1.4s infinite}
+@keyframes p{50%{opacity:.25}}
+.bar{height:3px;background:var(--line);margin:12px 0 6px}
+.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--acc),var(--up));box-shadow:0 0 10px var(--acc)}
+.cd{font-size:11px;color:var(--mute);margin:0 0 14px;letter-spacing:.06em}
+.panel{position:relative;background:var(--panel);border:1px solid var(--line);padding:16px;margin-bottom:12px}
+.panel::before,.panel::after{content:"";position:absolute;width:10px;height:10px;border:2px solid var(--acc)}
+.panel::before{top:-1px;left:-1px;border-right:0;border-bottom:0}
+.panel::after{bottom:-1px;right:-1px;border-left:0;border-top:0}
+.tag{font-size:10px;letter-spacing:.2em;color:var(--mute)}
+.price{font-size:38px;font-weight:700;letter-spacing:-.02em;margin:6px 0 4px}
+.meta{font-size:12px;color:var(--acc)}
+.meta.up{color:var(--up)}
+.meta.dn{color:var(--down)}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:0}
+.pair>div:last-child{border-left:1px solid var(--line);padding-left:14px}
+.pair .price{font-size:clamp(19px,6.2vw,27px);margin:8px 0 10px;white-space:nowrap}
+.pair .tgt{color:var(--acc)}
+.callblock{text-align:center;padding:22px 16px}
+.call{font-size:76px;font-weight:800;letter-spacing:-.03em;line-height:1;margin:12px 0;color:var(--mute)}
+.OVER{color:var(--up);text-shadow:0 0 24px rgba(0,255,156,.55)}
+.UNDER{color:var(--down);text-shadow:0 0 24px rgba(255,59,92,.55)}
+.call.OVER::before{content:"\25B2";font-size:.45em;vertical-align:.25em;margin-right:.9em}
+.call.UNDER::before{content:"\25BC";font-size:.45em;vertical-align:.25em;margin-right:.9em}
+.callblock:has(.OVER){border-color:rgba(0,255,156,.45);box-shadow:0 0 28px rgba(0,255,156,.12)}
+.callblock:has(.UNDER){border-color:rgba(255,59,92,.45);box-shadow:0 0 28px rgba(255,59,92,.12)}
+.sub{font-size:12px;color:var(--mute);margin-top:3px}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:12px}
+.tiles div{background:var(--panel);border:1px solid var(--line);padding:10px}
+.tiles b{display:block;font-size:17px;margin-top:4px}
+.strip{display:flex;gap:3px;margin:0 0 14px;min-height:12px}
+.strip i{flex:1;height:12px;max-width:16px}
+.strip .w{background:var(--up);box-shadow:0 0 6px rgba(0,255,156,.5)}
+.strip .l{background:var(--down);box-shadow:0 0 6px rgba(255,59,92,.5)}
+details{border:1px solid var(--line);background:var(--panel);padding:0 14px}
+summary{list-style:none;cursor:pointer;padding:14px 0;text-align:center;font-size:11px;letter-spacing:.2em;color:var(--acc)}
+summary::-webkit-details-marker{display:none}
+.note{font-size:11px;color:var(--mute);margin:0 0 14px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{font-size:10px;font-weight:500;letter-spacing:.14em;color:var(--mute);text-align:left;padding:6px 0}
+td{padding:8px 0;border-top:1px solid var(--line)}
+td.OVER,td.UNDER{font-weight:700;text-shadow:none}
 .wrapx{overflow-x:auto}
-button{flex:1;padding:12px;border:0;border-radius:12px;background:var(--line);color:var(--text);font-size:15px}
-.bar{height:6px;background:var(--line);border-radius:3px;overflow:hidden;margin-top:8px}
-.bar i{display:block;height:100%;background:var(--text);width:0}
+.btns{display:flex;gap:10px;margin:18px 0 14px}
+button{flex:1;padding:12px;border:1px solid var(--acc);background:transparent;color:var(--acc);font:600 12px ui-monospace,Menlo,monospace;letter-spacing:.12em;text-transform:uppercase}
+button#clr{border-color:var(--line);color:var(--mute)}
+.foot{font-size:10px;line-height:1.5;color:var(--mute);padding-bottom:14px}
 </style>
 </head>
 <body>
-<div class="wrap">
-  <div class="card">
-    <h1>BTC 15-min Bot</h1>
-    <div class="mute" id="status">Starting…</div>
-    <div class="bar"><i id="prog"></i></div>
-    <div class="mute" id="cd"></div>
-  </div>
-  <div class="card">
-    <div class="row">
-      <div class="stat"><span class="mute">Price now</span><b id="price">–</b></div>
-      <div class="stat"><span class="mute">Target (window open)</span><b id="target">–</b></div>
+<main>
+  <header><span class="brand">BTC/USD <em>// 15M</em></span><span class="status" id="status">Starting…</span></header>
+  <div class="bar"><i id="prog"></i></div>
+  <p class="cd" id="cd"></p>
+
+  <section class="panel">
+    <div class="pair">
+      <div><div class="tag">PRICE</div><div class="price" id="price">–</div></div>
+      <div><div class="tag">TARGET</div><div class="price tgt" id="target">–</div></div>
     </div>
-    <div class="mute" id="gap"></div>
-  </div>
-  <div class="card">
-    <div class="mute">Locked call: price at <span id="endt">–</span> will be</div>
+    <div class="meta" id="gap"></div>
+  </section>
+
+  <section class="panel callblock">
+    <div class="tag">SIGNAL &rarr; <span id="endt">–</span></div>
     <div class="call" id="call">–</div>
-    <div class="mute" id="conf"></div>
-    <div class="mute" id="live"></div>
-  </div>
-  <div class="card row">
-    <div class="stat"><span class="mute">Live record</span><b id="rec">0/0</b></div>
-    <div class="stat"><span class="mute">Live accuracy</span><b id="acc">–</b></div>
-    <div class="stat"><span class="mute">Model test</span><b id="test">–</b></div>
-  </div>
-  <div class="card"><div class="mute" id="note">Coin-flip range appears once predictions are scored.</div></div>
-  <div class="card wrapx">
-    <table><thead><tr><th>Window</th><th>Call</th><th>Conf</th><th>Target</th><th>Final</th><th></th></tr></thead>
-    <tbody id="rows"></tbody></table>
-  </div>
-  <div class="row"><button id="exp">Export CSV</button><button id="clr">Clear log</button></div>
-  <div class="mute">Windows run on the clock (:00, :15, :30, :45). Target prefers Kalshi’s official floor_strike (60-second BRTI average before the open) when available, otherwise falls back to Coinbase. Call locks after ~2 minutes. Keep this page open. Experiment only, not financial advice.</div>
-</div>
+    <div class="sub" id="conf"></div>
+    <div class="sub" id="live"></div>
+  </section>
+
+  <section class="tiles">
+    <div><span class="tag">RECORD</span><b id="rec">0/0</b></div>
+    <div><span class="tag">ACCURACY</span><b id="acc">–</b></div>
+    <div><span class="tag">MODEL TEST</span><b id="test">–</b></div>
+  </section>
+  <div class="strip" id="strip"></div>
+
+  <details>
+    <summary>&#9662; LOG &amp; TOOLS</summary>
+    <p class="note" id="dbg"></p>
+    <p class="note" id="note">Coin-flip range appears once predictions are scored.</p>
+    <div class="wrapx">
+      <table><thead><tr><th>WINDOW</th><th>CALL</th><th>CONF</th><th>TARGET</th><th>FINAL</th><th></th></tr></thead>
+      <tbody id="rows"></tbody></table>
+    </div>
+    <div class="btns"><button id="exp">Export CSV</button><button id="clr">Clear log</button></div>
+    <div class="foot">Windows run on the clock (:00, :15, :30, :45). Target prefers Kalshi’s official floor_strike (60-second BRTI average before the open) when available, otherwise falls back to Coinbase. Call locks 5–7 minutes into each window. Keep this page open. Experiment only, not financial advice.</div>
+  </details>
+</main>
 <script>
 const API="https://api.exchange.coinbase.com/products/BTC-USD";
 const KALSHI="https://degenhedge.com/api/btc-window";
 const H=15, W=900000;
+const LOCK_FROM=5, LOCK_TO=7; // minutes into the window when the call may lock
 const $=id=>document.getElementById(id);
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}};
 const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 let log=load("btcLog2",[]), pending=load("btcPend2",[]), model=null;
 let kalshiStrike=null, kalshiStrikeTs=0;
+const lbl=x=>x==="OVER"?"UP":"DOWN"; // display names; stored values stay OVER/UNDER
 const fmt=x=>x.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
 const hm=t=>new Date(t).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"});
 
@@ -117,23 +165,41 @@ function train(X,y){
   for(let j=0;j<n;j++){const col=X.map(r=>r[j]);mu.push(mean(col));sg.push(sd(col)||1)}
   const Z=X.map(r=>r.map((x,j)=>(x-mu[j])/sg[j]));
   let w=new Array(n).fill(0),b=0;
-  for(let ep=0;ep<300;ep++){
+  const pos=mean(y),wp=0.5/pos,wn=0.5/(1-pos);   // balance OVER/UNDER examples
+  for(let ep=0;ep<400;ep++){
     const gw=new Array(n).fill(0);let gb=0;
-    for(let i=0;i<Z.length;i++){const e=sig(b+Z[i].reduce((s,x,j)=>s+x*w[j],0))-y[i];gb+=e;for(let j=0;j<n;j++)gw[j]+=e*Z[i][j]}
+    for(let i=0;i<Z.length;i++){const e=(sig(b+Z[i].reduce((s,x,j)=>s+x*w[j],0))-y[i])*(y[i]?wp:wn);gb+=e;for(let j=0;j<n;j++)gw[j]+=e*Z[i][j]}
     for(let j=0;j<n;j++)w[j]-=0.1*(gw[j]/Z.length+0.01*w[j]);b-=0.1*gb/Z.length;
   }
   return {w,b,mu,sg};
+}
+function oddsOver(cs,price,target,p,mins){
+  const rets=cs.slice(-31).map((x,i,a)=>i?x.c/a[i-1].c-1:0).slice(1);
+  const sm=Math.max(sd(rets)*price,0.01);                 // $ per minute
+  const z0=Math.log(p/(1-p))/1.702;                       // model lean as z-score
+  const drift=z0*sm*Math.sqrt(H)*(mins/H);                // expected $ move left
+  return Phi(((price-target)+drift)/(sm*Math.sqrt(mins)));
+}
+// live bias correction: if recent calls say OVER more/less often than reality, nudge the lean
+function biasShift(){
+  const r=log.filter(x=>x.pbase!=null).slice(-50);
+  if(r.length<30)return 0;
+  const m=mean(r.map(x=>(x.over?1:0)-x.pbase));
+  return Math.max(-0.25,Math.min(0.25,2*m));
 }
 const predict=(m,x)=>sig(m.b+x.reduce((s,v,j)=>s+((v-m.mu[j])/m.sg[j])*m.w[j],0));
 
 async function init(){
   let all=[],end=Math.floor(Date.now()/1000);
-  for(let i=0;i<10;i++){
-    $("status").textContent=`Downloading history ${i+1}/10…`;$("prog").style.width=(i+1)*10+"%";
-    all=all.concat(await candles(end));end-=300*60;await new Promise(r=>setTimeout(r,200));
+  const PAGES=48; // 48 x 300 min = 240 hours of 1-minute charts
+  const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+  for(let i=0;i<PAGES;i++){
+    $("status").textContent=`Reading charts… ${i+1}/${PAGES} (${(i+1)*5}h)`;$("prog").style.width=(i+1)/PAGES*100+"%";
+    try{all=all.concat(await candles(end))}catch(e){await sleep(1500);all=all.concat(await candles(end))}
+    end-=300*60;await sleep(150);
   }
   const seen=new Set();all=all.filter(x=>!seen.has(x.t)&&seen.add(x.t)).sort((a,b)=>a.t-b.t);
-  $("status").textContent="Training model…";await new Promise(r=>setTimeout(r,50));
+  $("status").textContent=`Training on ${Math.round(all.length/60)}h of data…`;await new Promise(r=>setTimeout(r,50));
   const F=features(all),X=[],y=[];
   for(let i=0;i<all.length-H;i++)if(F[i]){X.push(F[i]);y.push(all[i+H].c>all[i].c?1:0)}
   const s=Math.floor(X.length*0.8);
@@ -158,22 +224,30 @@ async function tick(){
     const wc=cs.find(x=>x.t===ws/1000),prev=cs.find(x=>x.t===ws/1000-60);
     // Prefer official Kalshi floor_strike (60s BRTI avg before open). Fall back to Coinbase candle open.
     const coinTarget=wc?wc.o:(prev?prev.c:null);
-    const target=kalshiStrike || coinTarget;
+    const kOK=kalshiStrike&&(coinTarget==null||Math.abs(kalshiStrike-coinTarget)/coinTarget<0.0015); // >0.15% apart = stale/wrong
+    const target=kOK?kalshiStrike:coinTarget;
     last.c=price;last.h=Math.max(last.h,price);last.l=Math.min(last.l,price);
     if(cs.length>1)last.v=cs[cs.length-2].v;
-    const f=features(cs).pop(), p=f?predict(model,f):null;
+    const f=features(cs).pop(), praw=f?predict(model,f):null;
+    const shift=biasShift();
+    const p=praw===null?null:sig(Math.log(praw/(1-praw))+shift);
+    const mins=Math.max((we-now)/60000,0.05);
+    const ready=p!==null&&target!==null;
+    const pOver=ready?oddsOver(cs,price,target,p,mins):null;
+    const pBase=ready?oddsOver(cs,price,target,praw,mins):null;
+    if(ready)$("dbg").textContent=`DEBUG raw ${praw.toFixed(3)} · adj ${p.toFixed(3)} · shift ${shift.toFixed(2)} · odds ${(pOver*100).toFixed(0)}% · price ${price.toFixed(2)} · target ${target.toFixed(2)} · coinbase open ${coinTarget==null?"n/a":coinTarget.toFixed(2)} · kalshi ${kalshiStrike?kalshiStrike.toFixed(2):"n/a"}${kalshiStrike&&!kOK?" (ignored: mismatch)":""}`;
 
     // score finished windows using the close of the last minute of the window
     pending=pending.filter(q=>{
       if(now<q.end+3000)return true;
       const c=cs.find(x=>x.t===q.end/1000-60);
       if(!c)return now-q.end<1800000;
-      log.push({start:q.start,target:q.target,pred:q.pred,conf:q.conf,final:c.c,ok:(c.c>q.target)===(q.pred==="OVER")});
+      log.push({start:q.start,target:q.target,pred:q.pred,conf:q.conf,final:c.c,ok:(c.c>q.target)===(q.pred==="OVER"),pbase:q.pbase,over:c.c>q.target});
       return false;
     });
-    // lock one call after ~2 minutes into the window (gives time to read early price action)
-    if(p!==null&&target!==null&&now-ws>=120000&&!pending.some(q=>q.start===ws)&&!log.some(x=>x.start===ws)){
-      pending.push({start:ws,end:we,target,pred:p>=0.5?"OVER":"UNDER",conf:Math.max(p,1-p)});
+    // lock one call 5-7 minutes into the window
+    if(ready&&now-ws>=LOCK_FROM*60000&&now-ws<=LOCK_TO*60000&&!pending.some(q=>q.start===ws)&&!log.some(x=>x.start===ws)){
+      pending.push({start:ws,end:we,target,pred:pOver>=0.5?"OVER":"UNDER",conf:Math.max(pOver,1-pOver),pbase:pBase});
     }
     save("btcLog2",log);save("btcPend2",pending);
 
@@ -187,27 +261,21 @@ async function tick(){
     if(target!==null){
       const d=price-target;
       $("target").textContent="$"+fmt(target);
-      const src=kalshiStrike?"Kalshi official":"Coinbase approx";
-      $("gap").textContent=`${d>=0?"+":"-"}$${fmt(Math.abs(d))} ${d>=0?"over":"under"} target · ${src}`;
-      if(p!==null){
-        const mins=Math.max((we-now)/60000,0.05);
-        const rets=cs.slice(-31).map((x,i,a)=>i?x.c/a[i-1].c-1:0).slice(1);
-        const sm=Math.max(sd(rets)*price,0.01);                    // $ per minute
-        const z0=Math.log(p/(1-p))/1.702;                          // model lean as a z-score
-        const drift=z0*sm*Math.sqrt(H)*(mins/H);                   // expected $ move left
-        const pOver=Phi((d+drift)/(sm*Math.sqrt(mins)));
-        $("live").textContent=`Live odds of finishing over target: ${(pOver*100).toFixed(0)}%`;
-      }
+      const src=kOK?"Kalshi":"Coinbase";
+      $("gap").textContent=`${d>=0?"up":"down"} $${fmt(Math.abs(d))} from target · ${src}`;
+      $("gap").className="meta "+(d>=0?"up":"dn");
+      if(pOver!==null)$("live").textContent=`${(pOver*100).toFixed(0)}% chance to finish up`;
     }
     if(q){
-      $("call").textContent=q.pred;$("call").className="call "+q.pred;
+      $("call").textContent=lbl(q.pred);$("call").className="call "+q.pred;
       const win=(price>q.target)===(q.pred==="OVER");
-      $("conf").textContent=`${(q.conf*100).toFixed(0)}% confidence · currently ${win?"winning":"losing"}`;
+      $("conf").textContent=`${(q.conf*100).toFixed(0)}% confidence · ${win?"winning":"losing"} now`;
     }else{
       $("call").textContent="WAIT";$("call").className="call";
       const elapsed=Math.floor((now-ws)/1000);
-      if(elapsed<120){
-        $("conf").textContent=`Reading charts… call locks in ${Math.max(0,120-elapsed)}s`;
+      if(elapsed<LOCK_FROM*60){
+        const r=LOCK_FROM*60-elapsed;
+        $("conf").textContent=`Reading charts… call locks in ${Math.floor(r/60)}:${String(r%60).padStart(2,"0")}`;
       }else{
         $("conf").textContent=`No call this window yet. Next window starts at ${hm(we)}.`;
       }
@@ -219,15 +287,16 @@ async function tick(){
 }
 function render(){
   const n=log.length,hits=log.filter(x=>x.ok).length;
+  $("strip").innerHTML=log.slice(-24).map(x=>`<i class="${x.ok?"w":"l"}"></i>`).join("");
   $("rec").textContent=`${hits}/${n}`;
   $("acc").textContent=n?(hits/n*100).toFixed(1)+"%":"–";
   if(n){const m=196*Math.sqrt(0.25/n)/100;
     $("note").textContent=`Needs to beat ${((0.5+m)*100).toFixed(1)}% to be meaningfully better than a coin flip (${n} scored).`+(n<200?" Still very noisy under 200.":"")}
-  $("rows").innerHTML=log.slice(-10).reverse().map(x=>`<tr><td>${hm(x.start)}</td><td class="${x.pred}">${x.pred}</td><td>${(x.conf*100).toFixed(0)}%</td><td>${x.target.toFixed(0)}</td><td>${x.final.toFixed(0)}</td><td>${x.ok?"✓":"✗"}</td></tr>`).join("");
+  $("rows").innerHTML=log.slice(-10).reverse().map(x=>`<tr><td>${hm(x.start)}</td><td class="${x.pred}">${lbl(x.pred)}</td><td>${(x.conf*100).toFixed(0)}%</td><td>${x.target.toFixed(0)}</td><td>${x.final.toFixed(0)}</td><td>${x.ok?"✓":"✗"}</td></tr>`).join("");
 }
 $("exp").onclick=()=>{
-  const rows=["window_start,target_price,prediction,confidence,final_price,result",
-    ...log.map(x=>[new Date(x.start).toISOString(),x.target.toFixed(2),x.pred,x.conf.toFixed(3),x.final.toFixed(2),x.ok?"correct":"wrong"].join(","))];
+  const rows=["window_start,target_price,prediction,confidence,final_price,result,raw_prob",
+    ...log.map(x=>[new Date(x.start).toISOString(),x.target.toFixed(2),lbl(x.pred),x.conf.toFixed(3),x.final.toFixed(2),x.ok?"correct":"wrong",x.pbase!=null?x.pbase.toFixed(3):""].join(","))];
   const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([rows.join("\n")],{type:"text/csv"}));
   a.download="btc_predictions.csv";a.click();
 };
